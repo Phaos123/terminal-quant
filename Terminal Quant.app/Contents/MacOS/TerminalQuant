@@ -1,0 +1,19 @@
+#!/bin/bash
+# Lance le dashboard. Le projet est le dossier qui contient cette app.
+ICI="$(cd "$(dirname "$0")/../../.." && pwd)"
+PROJET="$ICI"
+if [ ! -f "$PROJET/dashboard/app.py" ]; then
+  /usr/bin/osascript -e 'display alert "Terminal Quant" message "Cette application doit rester dans le dossier du projet. Si elle y est déjà, installez-la avec « git clone » plutôt qu’avec le ZIP (voir le README)."'
+  exit 1
+fi
+PY="$PROJET/venv/bin/python3"
+# Sur Mac Apple Silicon, toujours en arm64 (sinon Rosetta lance Python en Intel et numpy ne se charge pas)
+ARCH=()
+[ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ] && ARCH=(/usr/bin/arch -arm64)
+if [ ! -x "$PY" ] || ! "${ARCH[@]}" "$PY" -c "import webview, numpy" 2>/dev/null; then
+  /usr/bin/osascript -e 'display alert "Terminal Quant" message "L’environnement Python est absent ou cassé. Lancez « outils/Réparer (nouveau Mac).command » dans le dossier du projet."'
+  exit 1
+fi
+cd "$PROJET"
+export TQ_APP_BUNDLE="$(cd "$(dirname "$0")/../.." && pwd)"
+exec "${ARCH[@]}" "$PY" "$PROJET/dashboard/app.py"

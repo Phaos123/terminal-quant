@@ -1,0 +1,17 @@
+# Réglages des outils de vérification (lancés par outils/verifier.sh). Le projet n'est pas un paquet à installer.
+
+[tool.ruff]
+target-version = "py39"      # version minimale annoncée dans le README
+cache-dir = "cache/ruff"
+extend-exclude = [".agent"]
+
+[tool.ruff.lint]
+# Erreurs probables uniquement, pas le style : syntaxe, noms inconnus ou inutilisés (F), pièges courants (B),
+# erreurs Pylint (PLE), annotations illisibles par Python 3.9 (FA102)
+select = ["E9", "F", "B", "PLE", "FA102"]
+
+[tool.mypy]
+files = ["dashboard", "generateur_rapport.py", "generateur_crypto.py"]
+cache_dir = "cache/mypy"
+explicit_package_bases = true
+ignore_missing_imports = true   # pandas, yfinance et pywebview ne fournissent pas tous leurs types

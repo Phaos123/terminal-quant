@@ -1,0 +1,17 @@
+ticker,nom,type,quantite,prix_achat,secteur,zone_geo,a_verifier
+EWLD.PA,Amundi MSCI World,etf,400,27.5,Multi_Sectoriel,Monde,non
+AEEM.PA,Amundi MSCI Emerging Markets,etf,200,24,Multi_Sectoriel,Marches_Emergents,non
+RMS.PA,Hermès,action,5,720,Luxe,France,non
+AIR.PA,Airbus,action,25,130,Industrie,France,non
+LR.PA,Legrand,action,15,190,Industrie,France,non
+SAN.PA,Sanofi,action,30,92,Sante,France,non
+GTT.PA,Gaztransport,action,40,52,Energie,France,non
+GTT.PA,Gaztransport,action,20,61,Energie,France,non
+GLE.PA,Société Générale,action,45,55,Banque,France,non
+ALV.DE,Allianz,action,8,240,Assurance,Allemagne,non
+AD.AS,Ahold Delhaize,action,60,27,Consommation_Base,Europe,oui
+CASH,Liquidités,Liquidités,6000,1,Cash,Cash,non
+BTC-EUR,Bitcoin,crypto,0.05,48000,Crypto,Monde,non
+ETH-EUR,Ethereum,crypto,0.8,2100,Crypto,Monde,non
+DOGE-EUR,Dogecoin,crypto,1500,0.12,Crypto,Monde,non
+XYZ-EUR,Crypto sans cours,crypto,10,5,Crypto,Monde,oui

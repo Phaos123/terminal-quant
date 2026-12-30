@@ -1,0 +1,27 @@
+# Environnement Python (recréable avec requirements.txt)
+venv/
+venv_ancien*/
+__pycache__/
+*.pyc
+
+# Données privées : clé d'API, positions et transactions réelles, notes, cibles, stratégie, thèses et avis
+config_dashboard.json
+positions.csv
+transactions.csv
+correspondances_isin.json
+notes_positions.json
+cibles.json
+theses.json
+previsions.json
+strategie.md
+
+# Fichiers générés (rapports, journaux, caches, sauvegardes)
+rapports/
+archives/
+logs/
+cache/
+sauvegardes/
+
+# Divers
+.DS_Store
+.agent/

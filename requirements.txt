@@ -1,0 +1,5 @@
+# Dépendances réellement utilisées par le dashboard et le générateur
+numpy>=2.0
+pandas>=2.2
+yfinance>=0.2.50
+pywebview>=5.0

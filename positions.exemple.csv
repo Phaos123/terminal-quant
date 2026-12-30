@@ -1,0 +1,6 @@
+ticker,nom,type,quantite,prix_achat,secteur,zone_geo,a_verifier
+CW8.PA,Amundi MSCI World,etf,4,480,Multi_Sectoriel,Monde,non
+AI.PA,Air Liquide,action,10,155.5,Industrie,France,non
+SAN.PA,Sanofi,action,12,"92,30",Sante,France,non
+ALV.DE,Allianz,action,3,240,Assurance,Allemagne,non
+CASH,Liquidités,Liquidités,1500,1,Cash,Cash,non

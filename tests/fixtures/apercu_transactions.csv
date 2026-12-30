@@ -1,0 +1,20 @@
+date,type,ticker,quantite,prix_unitaire,frais,montant,note
+2024-01-02,versement,,,,,38400,Ouverture (exemple)
+2024-01-10,achat,EWLD.PA,400,27.5,,,
+2024-01-10,achat,AEEM.PA,200,24,,,
+2024-02-05,achat,RMS.PA,5,720,3.6,,
+2024-02-05,achat,AIR.PA,30,130,3.9,,
+2024-03-12,achat,LR.PA,3,950,,,
+2024-03-12,achat,SAN.PA,30,92,,,
+2024-03-20,achat,DEMO.PA,20,50,2,,
+2024-04-15,achat,GTT.PA,40,52,,,
+2024-04-15,achat,GLE.PA,45,55,,,
+2024-05-14,dividende,AIR.PA,,,,54,
+2024-06-03,vente,AIR.PA,5,150,1.5,,Allègement (exemple)
+2024-09-02,division,LR.PA,5,,,,5 nouvelles actions pour 1
+2024-11-08,vente,DEMO.PA,20,38,1.5,,
+2025-01-06,versement,,,,,5000,
+2025-02-10,achat,GTT.PA,20,61,,,
+2025-03-03,achat,ALV.DE,8,240,,,
+2025-06-16,achat,AD.AS,50,27,,,
+2025-12-15,frais,,,,,12,Droits de garde (exemple)

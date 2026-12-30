@@ -1,0 +1,34 @@
+{
+  "_lisezmoi": "Document de thèses FICTIF pour outils/apercu.py : aucun seuil ni aucune thèse réels. {JOUR+n} devient une date, n jours après l'aperçu.",
+  "document": {"titre": "Thèses fictives", "version": "2026-12-01"},
+  "regles_generales": {"core": {"lignes": ["EWLD.PA", "AEEM.PA"]}},
+  "plan_execution": {
+    "ordres_a_seuil_actifs": [
+      {"ticker": "AIR.PA", "statut": "acte", "acte_le": "2026-11-02", "sens": "vente", "seuil_eur": 150, "quantite": 5, "quantite_detenue": 20, "destination": "Réserve", "contraintes": "Exemple : ordre valable jusqu'au {JOUR+20}."},
+      {"ticker": "GTT.PA", "statut": "acte", "acte_le": "2026-11-02", "sens": "vente", "seuil_eur": 64, "quantite": 30, "quantite_detenue": 60, "contraintes": "Exemple : conserver 30 titres."},
+      {"ticker": "RMS.PA", "statut": "acte", "acte_le": "2026-10-15", "sens": "achat", "seuil_eur": 480, "quantite": "2 à 3", "quantite_detenue": 5, "destination": "a_completer"}
+    ],
+    "propositions_non_validees": [
+      {"id": 1, "ticker": "GLE.PA", "vente": "Cours >= 95 € : vendre 10 titres sur 45", "rachat": null, "logique": "Exemple de palier suggéré", "question": "Fixer ce palier ?"},
+      {"id": 2, "ticker": ["LR.PA", "SAN.PA"], "vente": "Pas de seuil de prix", "rachat": null, "logique": "Exemple de règle commune à deux lignes", "question": "Valider cette règle ?"}
+    ]
+  },
+  "calendrier": [
+    {"ticker": "GTT.PA", "evenement": "Détachement fictif de l'acompte", "date": "{JOUR+6}", "fiabilite": "confirmé", "note": "Paiement deux jours plus tard"},
+    {"ticker": "RMS.PA", "evenement": "Résultats annuels fictifs", "date": "{JOUR+33}", "fiabilite": "estimation"},
+    {"ticker": "LR.PA", "evenement": "Assemblée générale fictive", "date": "≈ mai 2030", "fiabilite": "estimation"},
+    {"ticker": "GLE.PA", "evenement": "Événement fictif sans date", "date": "à préciser"},
+    {"ticker": "GLE.PA", "evenement": "Événement fictif passé", "date": "2026-01-15"}
+  ],
+  "positions": [
+    {"ticker": "EWLD.PA", "nom": "Amundi MSCI World", "poche": "Core", "role": "Cœur", "these": "Exemple : brique mondiale."},
+    {"ticker": "AEEM.PA", "nom": "Amundi MSCI Emerging Markets", "poche": "Core", "role": "Cœur", "these": "Exemple : marchés émergents."},
+    {"ticker": "RMS.PA", "nom": "Hermès", "poche": "Satellite", "role": "Conviction", "horizon": "Long terme", "these": "Exemple : marques de luxe.", "discipline_sortie": "Exemple : vente en deux fois.", "invalidation": "Exemple : recul durable des ventes.", "signal_alerte": "Exemple : deux trimestres de baisse."},
+    {"ticker": "AIR.PA", "nom": "Airbus", "poche": "Satellite", "role": "Conviction", "horizon": "a_completer", "these": "Exemple : carnet de commandes long.", "invalidation": "Exemple : baisse durable des livraisons."},
+    {"ticker": "LR.PA", "nom": "Legrand", "poche": "Satellite", "role": "Conviction", "these": "Exemple : électrification."},
+    {"ticker": "SAN.PA", "nom": "Sanofi", "poche": "Satellite", "role": "Dividende", "these": "Exemple : santé défensive."},
+    {"ticker": "GTT.PA", "nom": "Gaztransport", "poche": "Satellite", "role": "Dividende", "these": "Exemple : dividende régulier.", "invalidation": "Exemple : dividende réduit."},
+    {"ticker": "GLE.PA", "nom": "Société Générale", "poche": "Satellite", "role": "Dividende", "these": "Exemple : rentabilité bancaire."},
+    {"ticker": "ALV.DE", "nom": "Allianz", "poche": "Satellite", "role": "Dividende", "these": "Exemple : assureur diversifié."}
+  ]
+}

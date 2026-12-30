@@ -1,0 +1,4 @@
+# Outils de vérification (outils/verifier.sh), inutiles pour utiliser l'app
+mypy==2.5.0
+pip_audit==2.10.1
+ruff==0.17.8

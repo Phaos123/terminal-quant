@@ -1,0 +1,1436 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terminal Quant — Portfolio Dashboard</title>
+
+  <!-- Dépendances locales strictes (0 CDN, 0 appel réseau, 100% offline) -->
+  <script src="assets/lucide.min.js"></script>
+  <script src="assets/chart.umd.min.js"></script>
+
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <div class="app-window">
+    
+    <!-- BARRE SUPÉRIEURE : date du rapport, pages (la page ouverte est dans l'encoche), recherche, actualisation -->
+    <header class="barre-haut">
+      <div class="date-rapport" id="date-rapport" title="Données : chargement…">
+        <strong id="header-jour">—</strong>
+        <span id="header-date">Chargement…</span>
+      </div>
+
+      <nav class="navigation" aria-label="Navigation principale">
+        <span class="nav-encoche" id="nav-encoche" aria-hidden="true"></span>
+        <a href="#accueil" class="nav-link active" data-tab="page-accueil" aria-current="page">Accueil</a>
+        <a href="#performance" class="nav-link" data-tab="page-performance">Performance</a>
+        <a href="#risque" class="nav-link" data-tab="page-risque">Risque</a>
+        <a href="#prevision" class="nav-link" data-tab="page-prevision">Prévision</a>
+        <a href="#positions" class="nav-link" data-tab="page-positions">Positions</a>
+        <a href="#simulateur" class="nav-link" data-tab="page-simulateur">Simulateur</a>
+        <a href="#crypto" class="nav-link" data-tab="page-crypto">Crypto</a>
+      </nav>
+
+      <!-- Recherche interactive temps réel -->
+      <div class="search-assistant" id="search-assistant-container">
+        <i data-lucide="search"></i>
+        <input type="text" id="top-search-input" class="search-input" placeholder="Rechercher  (⌘K)" autocomplete="off" role="combobox" aria-label="Rechercher un bloc, un ticker, un nom ou un secteur" aria-autocomplete="list" aria-expanded="false" aria-controls="search-dropdown">
+        <div class="search-dropdown" id="search-dropdown" role="listbox" tabindex="-1" aria-label="Résultats de la recherche"></div>
+      </div>
+
+      <button class="refresh-pill-btn" id="btn-refresh-report" title="Calculer et actualiser le rapport">
+        <i data-lucide="refresh-cw"></i>
+        <span id="btn-refresh-text">Actualiser le rapport</span>
+      </button>
+    </header>
+
+    <!-- CONTENU : une section par page -->
+    <main class="dashboard-canvas" tabindex="0">
+      <div class="status-banner" id="status-banner" role="status"></div>
+
+      <!-- ACCUEIL : indicateurs clés, alertes, évolution depuis le dernier mercredi ; les trois premières rangées tiennent en 1420×920 -->
+      <section id="page-accueil" class="tab-content active">
+        <div class="canvas-header">
+          <div class="title-area">
+            <h1>Accueil</h1>
+            <p>Où j’en suis, ce que fait le marché, et ce qui demande mon attention</p>
+          </div>
+          <div class="filter-group">
+            <label class="option-copie" title="Retire aussi les prix et les noms des lignes ; garde les tickers et les pourcentages">
+              <input type="checkbox" id="copie-masquer">
+              <span>Masquer les montants<small>sans stratégie ni notes</small></span>
+            </label>
+            <button class="export-btn" id="btn-copier-ia" title="Copie le rapport affiché, à coller dans la conversation avec une IA">
+              <i data-lucide="clipboard-copy" style="width: 15px; height: 15px;"></i>
+              <span id="btn-copier-ia-texte" role="status">Copier pour l'IA</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="kpi-row kpi-row-accueil">
+          <div class="kpi-card">
+            <div class="kpi-header"><span>Valeur totale</span></div>
+            <div class="kpi-value" id="kpi-total-val">—</div>
+            <div class="kpi-pied">
+              <div class="kpi-plus-value"><strong id="kpi-gain-val">—</strong> de plus-value <span class="kpi-badge pill-neutral" id="kpi-perf-badge">—</span></div>
+              <span class="kpi-subtext">depuis l'achat, hors liquidités</span>
+            </div>
+          </div>
+
+          <div class="kpi-card" title="Sur un mois, avec les poids actuels appliqués au passé. L'indice est compté avec la même part de liquidités que vous.">
+            <div class="kpi-header">
+              <span>Face au MSCI World</span>
+              <span class="kpi-badge pill-neutral" id="kpi-indice-badge">—</span>
+            </div>
+            <div class="kpi-indice-corps">
+              <div>
+                <div class="kpi-value" id="kpi-indice-val">—</div>
+                <div class="kpi-subtext" id="kpi-indice-sub">—</div>
+              </div>
+              <div class="kpi-indice-graphique"><canvas id="indiceChart"></canvas></div>
+            </div>
+          </div>
+
+          <div class="kpi-card" id="kpi-periode">
+            <div class="kpi-header">
+              <span>Performance</span>
+              <div class="time-selector" role="group" aria-label="Période de la performance">
+                <button type="button" class="time-btn" data-periode="semaine">1 sem.</button>
+                <button type="button" class="time-btn" data-periode="mois">1 mois</button>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpi-periode-val">—</div>
+            <div class="kpi-pied">
+              <span class="kpi-badge pill-neutral" id="kpi-periode-badge">—</span>
+              <span class="kpi-subtext" id="kpi-periode-sub">—</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header"><span>Part de liquidités</span></div>
+            <div class="kpi-value" id="kpi-liq-val">—</div>
+            <div class="kpi-pied">
+              <div class="progress-track"><div class="progress-fill" id="kpi-liq-barre" style="width: 0%; background: var(--c-main);"></div></div>
+              <span class="kpi-subtext"><strong id="kpi-liq-montant">—</strong> <span id="kpi-investi">—</span></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="panel-head panel-head-ligne">
+            <div>
+              <h2>Marchés</h2>
+              <p id="marches-sous-titre">—</p>
+            </div>
+          </div>
+          <div class="marches-grille" id="marches-grille"></div>
+        </div>
+
+        <div class="grille-duo">
+          <div class="chart-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Prévu et réalisé</h2>
+                <p id="prevu-sous-titre">—</p>
+              </div>
+            </div>
+            <div class="panel-corps">
+              <div id="prevu-corps">
+                <div class="chart-legend-custom">
+                  <div class="legend-item"><span class="dot" style="background: var(--c-main);"></span>Réalisé</div>
+                  <div class="legend-item"><span class="dot" style="background: var(--c-bench-expo);"></span>Fourchette prévue, 8 cas sur 10</div>
+                </div>
+                <div class="chart-wrapper prevu-graphique"><canvas id="prevuChart" role="img" aria-label="Fourchette prévue et performance réalisée"></canvas></div>
+              </div>
+              <div id="prevu-lignes"></div>
+            </div>
+          </div>
+
+          <div class="chart-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Ce qui a fait bouger le portefeuille</h2>
+                <p id="contributions-sous-titre">—</p>
+              </div>
+            </div>
+            <div class="panel-corps">
+              <div id="contributions-liste"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grille-duo">
+          <div class="chart-panel">
+            <div class="panel-head">
+              <div>
+                <h2>À surveiller</h2>
+                <p id="alertes-resume">—</p>
+              </div>
+            </div>
+            <div class="panel-corps">
+              <div id="alertes-liste"></div>
+            </div>
+          </div>
+
+          <div class="chart-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Depuis le dernier mercredi</h2>
+                <p id="depuis-sous-titre">—</p>
+              </div>
+            </div>
+            <div class="panel-corps">
+              <div id="depuis-corps" style="display:none;">
+                <h3>Lignes</h3>
+                <div id="depuis-lignes"></div>
+                <h3>Alertes</h3>
+                <div id="depuis-alertes"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PERFORMANCE : courbe et indices, évolution entre rapports, dividendes -->
+      <section id="page-performance" class="tab-content">
+        <div class="canvas-header">
+          <div class="title-area">
+            <h1>Performance</h1>
+            <p>Évolution de la valeur, comparaison à l'indice et revenus de dividendes</p>
+          </div>
+        </div>
+
+        <div class="chart-panel" id="reel-panel" hidden>
+          <div class="panel-head">
+            <div>
+              <h2>Performance réelle</h2>
+              <p id="reel-sous-titre"></p>
+            </div>
+            <span class="pill-badge pill-reel">Réelle</span>
+          </div>
+          <div class="panel-corps">
+            <div class="mc-note" id="reel-avis"></div>
+            <div id="reel-contenu" hidden>
+              <div class="mc-summary-grid" id="reel-chiffres"></div>
+              <div class="reel-decomposition" id="reel-decomposition" role="group" aria-label="Décomposition du résultat"></div>
+              <p class="mc-note" id="reel-notes"></p>
+              <div class="reel-barre">
+                <div class="mc-scn-selector" id="reel-vues" role="group" aria-label="Unité de la courbe">
+                  <button type="button" class="mc-scn-btn" data-vue="euros">En euros</button>
+                  <button type="button" class="mc-scn-btn" data-vue="pct">En %, sans l'effet des versements</button>
+                </div>
+                <div class="chart-legend-custom" id="reel-legende"></div>
+              </div>
+              <div class="chart-wrapper" id="reel-courbe-wrap" style="height: 300px;"><canvas id="reelChart" role="img" aria-label="Valeur réelle du portefeuille, comparée aux apports et à l'indice"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel" id="reel-lignes-panel" hidden>
+          <div class="panel-head">
+            <div>
+              <h2>Gains réalisés par ligne</h2>
+              <p>Lignes vendues comprises, depuis le début du suivi. Gains nets des frais d'achat et de vente, avant impôt.</p>
+            </div>
+            <span class="pill-badge pill-reel">Réelle</span>
+          </div>
+          <div class="panel-corps">
+            <div class="glass-table-wrap">
+              <table class="glass-table" id="reel-table">
+                <thead><tr><th>Ticker</th><th>Nom</th><th>État</th><th>Réalisé</th><th>Latent</th><th>Dividendes</th><th>Frais isolés</th><th>Résultat</th></tr></thead>
+                <tbody id="reel-tbody"></tbody>
+                <tfoot id="reel-tfoot"></tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel" data-titre="Courbe reconstituée (NAV)">
+          <div class="panel-head">
+            <div>
+              <h2>Courbe reconstituée (NAV) <span class="pill-badge pill-neutral">Reconstituée</span></h2>
+              <p>Vos poids actuels appliqués au passé : ce n'est pas l'historique réel de votre portefeuille.</p>
+            </div>
+            <div class="chart-legend-custom legende-colonne">
+              <div class="legend-item"><span class="dot" id="legend-port-dot" style="background: var(--c-main);"></span> Poids actuels <span id="legend-port-perf" style="font-weight:500; margin-left:4px;"></span></div>
+              <div class="legend-item" id="legend-benchmark" style="display:none;"><span class="dot" style="background: var(--c-bench);"></span> <span id="legend-benchmark-name">Benchmark</span> <span id="legend-bm-perf" style="font-weight:500; margin-left:4px;"></span></div>
+              <div class="legend-item" id="legend-expo" style="display:none;"><span class="dot" style="background: var(--c-bench-expo);"></span> <span id="legend-expo-name"></span> <span id="legend-expo-perf" style="font-weight:500; margin-left:4px;"></span></div>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <div class="time-selector" role="group" aria-label="Période de la courbe">
+              <button class="time-btn" data-per="5J">5J</button>
+              <button class="time-btn" data-per="1M">1M</button>
+              <button class="time-btn" data-per="6M">6M</button>
+              <button class="time-btn" data-per="1A">1A</button>
+              <button class="time-btn" data-per="3A">3A</button>
+              <button class="time-btn active" data-per="MAX">Max</button>
+            </div>
+            <div class="chart-wrapper" style="min-height: 300px;">
+              <canvas id="performanceChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel" id="hist-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Évolution entre les rapports</h2>
+              <p id="hist-subtitle">Une valeur par rapport généré.</p>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <div class="mc-scn-selector" id="hist-metrics" role="group" aria-label="Indicateur"></div>
+            <div class="chart-wrapper" style="min-height: 240px;" id="hist-chart-wrap"><canvas id="historyChart"></canvas></div>
+            <div class="glass-table-wrap" id="hist-table-wrap"><table class="glass-table" id="hist-table"></table></div>
+            <p class="mc-note" id="hist-help" style="margin-top:10px;">La valeur totale varie aussi avec vos achats, ventes et versements, pas seulement avec le marché. Un rapport exclu (saisie incomplète, par exemple) n'est plus sur la courbe et ne sert plus de comparaison à l'accueil ; aucun fichier n'est supprimé.</p>
+          </div>
+        </div>
+
+        <div class="chart-panel" id="div-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Revenus de dividendes attendus</h2>
+              <p id="div-subtitle">Hypothèse : les versements se répètent à l'identique des 12 derniers mois.</p>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <div class="mc-summary-grid" style="grid-template-columns: repeat(3, 1fr);">
+              <div class="mc-stat-card"><span class="mc-stat-title">Revenu annuel estimé</span><span class="mc-stat-val" id="div-total">—</span><span class="mc-stat-sub" style="color:var(--text-muted);">Quantités actuelles</span></div>
+              <div class="mc-stat-card"><span class="mc-stat-title">Rendement du portefeuille</span><span class="mc-stat-val" id="div-yield">—</span><span class="mc-stat-sub" style="color:var(--text-muted);">% de la valeur totale</span></div>
+              <div class="mc-stat-card"><span class="mc-stat-title">Lignes renseignées</span><span class="mc-stat-val" id="div-coverage">—</span><span class="mc-stat-sub" style="color:var(--text-muted);">% de la valeur investie</span></div>
+            </div>
+            <div class="glass-table-wrap" id="div-table-wrap">
+              <table class="glass-table" id="div-table">
+                <thead><tr><th>Ticker</th><th>Nom</th><th>Statut</th><th>Dividende / action</th><th>Dernier versement</th><th>Rendement courant</th><th>Rendement / coût</th><th>Revenu annuel</th></tr></thead>
+                <tbody id="div-tbody"></tbody>
+              </table>
+            </div>
+            <p class="mc-note" id="div-help" style="margin-top:10px;"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- RISQUE : indicateurs, nuage, surchauffe, corrélations -->
+      <section id="page-risque" class="tab-content">
+        <div class="canvas-header">
+          <div class="title-area">
+            <h1>Risque</h1>
+            <p>Indicateurs agrégés, scénarios de choc, écart des cours à leur moyenne et lignes qui bougent ensemble</p>
+          </div>
+        </div>
+
+        <div class="kpi-row kpi-row-6">
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span>VaR historique 95 %</span>
+            </div>
+            <div class="kpi-value" id="risk-var-val">—</div>
+            <div>
+              <span class="kpi-badge pill-neutral" id="risk-var-loss" title="Perte qui ne devrait pas être dépassée 19 jours sur 20">—</span>
+              <span class="kpi-subtext" id="risk-var-sub">—</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span>Volatilité Portefeuille</span>
+            </div>
+            <div class="kpi-value" id="risk-vol-val">—</div>
+            <div>
+              <span class="kpi-badge pill-neutral" id="risk-vol-badge">—</span>
+              <span class="kpi-subtext">Annualisée</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span>Bêta investi</span>
+            </div>
+            <div class="kpi-value" id="risk-beta-val">—</div>
+            <div>
+              <span class="kpi-badge pill-neutral" id="risk-beta-badge">—</span>
+              <span class="kpi-subtext" id="risk-beta-sub">—</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span>Corrélation Moyenne</span>
+            </div>
+            <div class="kpi-value" id="risk-corr-val">—</div>
+            <div>
+              <span class="kpi-subtext" style="margin-left:0;">Inter-actifs</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span>Concentration Top 3 / 5</span>
+            </div>
+            <div class="kpi-value" id="risk-conc-val">—</div>
+            <div>
+              <span class="kpi-subtext" style="margin-left:0;">% valeur totale (hors cash)</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span>Ratio de Sharpe</span>
+            </div>
+            <div class="kpi-value" id="risk-sharpe-val">—</div>
+            <div>
+              <span class="kpi-badge pill-neutral" title="Sur un an de cours, l'incertitude d'un ratio de Sharpe est d'environ ±1 : il ne permet pas de juger un portefeuille.">Peu fiable sur un an</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="risk-mid-grid">
+
+          <div class="chart-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Matrice Risque / Performance par Position</h2>
+                <p>Volatilité annualisée (%) vs Rendement (%) avec taille proportionnelle</p>
+              </div>
+            </div>
+            <div class="panel-corps">
+              <div class="chart-wrapper" style="min-height: 280px;">
+                <canvas id="riskScatterChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="chart-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Surchauffe MM50</h2>
+                <p id="surchauffe-seuil">Écart du cours à sa moyenne mobile 50 jours</p>
+              </div>
+            </div>
+            <div class="panel-corps">
+              <div style="display:flex; flex-direction:column; gap:6px; max-height:280px; overflow-y:auto;" id="surchauffe-list" class="zone-defilante" role="region" aria-label="Écart de chaque ligne à sa moyenne mobile" tabindex="0">
+                <!-- Dynamiquement rempli -->
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="chart-panel" id="choc-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Scénarios de choc</h2>
+              <p>Ce que perdrait le portefeuille du rapport si le choc avait lieu d'un coup. Une hypothèse, pas une prévision.</p>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <p class="mc-note" id="choc-vide" hidden>Scénarios indisponibles : valeur totale absente du rapport.</p>
+            <div id="choc-corps">
+              <div class="mc-scn-selector" id="choc-modes" role="group" aria-label="Scénario">
+                <button type="button" class="mc-scn-btn active" data-choc="marche" aria-pressed="true">Marché</button>
+                <button type="button" class="mc-scn-btn" data-choc="banque" aria-pressed="false">Banque</button>
+                <button type="button" class="mc-scn-btn" data-choc="libre" aria-pressed="false">Scénario libre</button>
+              </div>
+              <div class="choc-saisie" id="choc-options" role="group" aria-label="Secteurs ajoutés à la banque" hidden>
+                <span>Inclure aussi :</span>
+                <label><input type="checkbox" value="Assurance"> Assurance</label>
+                <label><input type="checkbox" value="Services_Financiers"> Services financiers</label>
+              </div>
+              <form id="choc-libre" novalidate hidden>
+                <div class="choc-saisie">
+                  <select id="choc-type" class="form-input" aria-label="Appliquer à">
+                    <option value="secteur">Un secteur</option>
+                    <option value="zone">Une zone</option>
+                    <option value="ligne">Une ligne</option>
+                  </select>
+                  <select id="choc-cible" class="form-input" aria-label="Secteur, zone ou ligne"></select>
+                  <label>Variation (%) <input type="text" id="choc-pct" class="form-input" value="-20" autocomplete="off"></label>
+                  <button type="submit" class="mc-scn-btn">Ajouter ce choc</button>
+                </div>
+                <p class="mc-note" id="choc-erreur" role="alert"></p>
+                <div class="mc-scn-selector" id="choc-liste"></div>
+              </form>
+              <div id="choc-resultat">
+                <div class="mc-summary-grid choc-chiffres" id="choc-chiffres" role="status"></div>
+                <div class="glass-table-wrap"><table class="glass-table" id="choc-table"></table></div>
+              </div>
+              <p class="mc-note" id="choc-note"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel" id="rejeu-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Rejeu de 2022</h2>
+              <p>Vos positions actuelles, gardées sans rien changer du 31/12/2021 au 30/12/2022. Ce n'est pas votre performance réelle de 2022.</p>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <p class="mc-note" id="rejeu-vide" hidden></p>
+            <div id="rejeu-corps">
+              <div class="mc-summary-grid choc-chiffres" id="rejeu-chiffres"></div>
+              <div class="glass-table-wrap"><table class="glass-table" id="rejeu-table"></table></div>
+              <p class="mc-note" id="rejeu-note"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Corrélations entre les lignes</h2>
+              <p id="heatmap-subtitle">Lignes regroupées par ressemblance : les blocs foncés sont des actifs qui bougent ensemble.</p>
+            </div>
+            <div class="corr-outils">
+              <div class="corr-legende" aria-label="Échelle de corrélation">
+                <span>−1</span><div class="corr-degrade"></div><span>+1</span>
+              </div>
+              <div class="mc-scn-selector" id="corr-mode" role="group" aria-label="Valeurs affichées">
+                <button type="button" class="mc-scn-btn active" data-cm="fortes" aria-pressed="true">Valeurs ≥ 0,5</button>
+                <button type="button" class="mc-scn-btn" data-cm="toutes" aria-pressed="false">Toutes</button>
+              </div>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <div class="corr-layout">
+              <div class="heatmap-scroll-area">
+                <table class="heatmap-table" id="heatmap-table"></table>
+              </div>
+              <aside class="corr-lecture">
+                <h3>Paires les plus liées</h3>
+                <p class="corr-aide" id="corr-seuil"></p>
+                <div id="corr-paires"></div>
+                <h3>Lignes qui diversifient le plus</h3>
+                <p class="corr-aide">Corrélation moyenne la plus faible avec le reste du portefeuille.</p>
+                <div id="corr-diversifiants"></div>
+              </aside>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRÉVISION : macro, Monte Carlo, ordres du plan, avis de l'IA, calendrier et bilan -->
+      <section id="page-prevision" class="tab-content">
+        <div class="canvas-header">
+          <div class="title-area">
+            <h1>Prévision</h1>
+            <p>Ce qui peut arriver : économie, fourchettes, seuils, dates et avis de l’IA</p>
+          </div>
+          <div class="filter-group">
+            <span class="pill-badge pill-blue" id="prev-badge" role="status" hidden></span>
+            <button type="button" class="mc-scn-btn" id="prev-consigne" title="Texte à ajouter à votre demande d'analyse hebdomadaire, pour obtenir le JSON attendu">Copier la consigne</button>
+            <button type="button" class="export-btn" id="prev-ajouter">Coller ou importer un JSON…</button>
+          </div>
+        </div>
+        <div class="status-banner error journal-message" id="prev-erreur" role="alert"></div>
+
+        <div class="chart-panel" id="macro-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Indicateurs macro</h2>
+              <p id="macro-note">—</p>
+            </div>
+          </div>
+          <div class="panel-corps" id="macro-corps">
+            <div class="macro-grille" id="macro-grille"></div>
+            <div class="macro-detail" id="macro-detail" role="region" aria-label="Prévision et effet de l'indicateur choisi" hidden></div>
+            <p class="mc-note prev-sous-table">Les marchés connaissent déjà ces prévisions : ce qui fait bouger les cours est surtout leur révision.</p>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Simulation de Monte Carlo</h2>
+              <p id="mc-subtitle">Où votre portefeuille peut aller, à titres constants. Des hypothèses, pas une prévision.</p>
+            </div>
+            <div class="chart-legend-custom">
+              <div class="legend-item" title="Poids actuels appliqués au passé : ce n'est pas la valeur réelle de l'époque"><span class="dot" id="mc-dot-passe"></span> Courbe reconstituée</div>
+              <div class="legend-item"><span class="dot" style="background: var(--c-neutral);"></span> Médiane</div>
+              <div class="legend-item"><span class="dot" style="background: var(--c-bench-expo);"></span> 8 cas sur 10</div>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <p class="accueil-vide" id="mc-vide" hidden></p>
+            <div id="mc-corps">
+              <div class="mc-barre">
+                <div class="mc-scn-selector" id="mc-scenario-selector" role="group" aria-label="Scénario de rendement"></div>
+                <div class="mc-scn-selector" id="mc-horizons" role="group" aria-label="Horizon"></div>
+              </div>
+              <div class="mc-summary-grid" id="mc-chiffres"></div>
+              <div class="chart-wrapper" style="min-height: 300px;">
+                <canvas id="monteCarloChart"></canvas>
+              </div>
+              <p class="mc-note" id="mc-note"></p>
+              <details class="prev-depliant" id="mc-probas" hidden>
+                <summary>Risque de perte à 1 an, par scénario</summary>
+                <div class="glass-table-wrap zone-defilante" id="mc-proba-wrap" tabindex="0" role="region" aria-label="Risque de perte à 1 an, par scénario">
+                  <table class="glass-table" id="mc-proba-table"></table>
+                </div>
+                <p class="mc-note">Probabilités = part des trajectoires simulées concernées. « Régime agité » ne tire que les périodes les plus volatiles de
+                  l'historique, avec le rendement du scénario central.</p>
+              </details>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Ordres du plan</h2>
+              <p id="prev-ordres-note">—</p>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <div class="status-banner warn journal-message" id="prev-avertissements" role="status"></div>
+            <p class="accueil-vide" id="prev-ordres-vide" hidden>Aucun ordre à seuil acté dans le document.</p>
+            <div class="glass-table-wrap zone-defilante" id="prev-ordres-zone" tabindex="0" role="region" aria-label="Ordres du plan" hidden>
+              <table class="glass-table prev-table" id="prev-ordres"></table>
+            </div>
+            <p class="mc-note prev-sous-table" id="prev-chances-note" hidden>« Touché en… » : chance qu’une clôture atteigne le seuil, d’après les écarts de cours de la ligne depuis un peu plus d’un an, sans supposer de hausse ni de baisse. Un ordre de grandeur, qui ne dit pas si le seuil est bon.</p>
+            <details class="prev-depliant" id="prev-propositions" hidden>
+              <summary id="prev-propositions-titre"></summary>
+              <ul id="prev-propositions-liste"></ul>
+            </details>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Avis par ligne</h2>
+              <p id="prev-avis-note">—</p>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <p class="prev-synthese" id="prev-synthese" hidden></p>
+            <div class="glass-table-wrap zone-defilante" id="prev-avis-zone" tabindex="0" role="region" aria-label="Avis par ligne" hidden>
+              <table class="glass-table prev-table" id="prev-avis"></table>
+            </div>
+          </div>
+        </div>
+
+        <div class="grille-duo">
+          <div class="chart-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Calendrier</h2>
+                <p>Dates de vos thèses et du dernier avis. « ≈ » : date approximative.</p>
+              </div>
+            </div>
+            <div class="panel-corps">
+              <div id="prev-calendrier"></div>
+            </div>
+          </div>
+
+          <div class="chart-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Bilan des avis</h2>
+                <p id="prev-bilan-note">—</p>
+              </div>
+            </div>
+            <div class="panel-corps">
+              <div id="prev-bilan"></div>
+              <details class="prev-depliant" id="prev-bilan-detail" hidden>
+                <summary>Derniers avis mesurés</summary>
+                <div class="glass-table-wrap journal-defilement zone-defilante" tabindex="0" role="region" aria-label="Derniers avis mesurés">
+                  <table class="glass-table" id="prev-bilan-table"></table>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- POSITIONS : répartition, treemap, actualités, tableau, édition de positions.csv, journal -->
+      <section id="page-positions" class="tab-content">
+        <div class="canvas-header">
+          <div class="title-area">
+            <h1>Positions</h1>
+            <p>Comment c'est réparti, les dépêches de vos lignes, puis le détail de ce que vous détenez</p>
+          </div>
+          <div class="filter-group">
+            <span class="pill-badge pill-blue" id="alloc-nb-positions">—</span>
+            <button class="export-btn" id="btn-export-csv">
+              <i data-lucide="download" style="width: 15px; height: 15px;"></i>
+              Exporter les positions
+            </button>
+          </div>
+        </div>
+
+        <div class="chart-panel core-gauge-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Allocation Core</h2>
+              <p id="alloc-core-liste">Core = —</p>
+            </div>
+            <div class="filter-group">
+              <span id="alloc-core-cible" class="kpi-subtext">Cible : —</span>
+              <span class="pill-badge pill-amber" id="alloc-core-badge">—</span>
+            </div>
+          </div>
+          <div class="panel-corps" id="alloc-core-corps">
+            <div class="kpi-value" id="alloc-core-pct">—</div>
+            <div class="core-gauge-track-wrap">
+              <div class="core-target-corridor" id="core-target-corridor" ></div>
+              <div class="core-actual-fill" id="core-actual-fill-bar" style="width: 0%;"></div>
+            </div>
+
+            <div class="core-gauge-ticks">
+              <span style="left:0%">0 %</span>
+              <span style="left:25%">25 %</span>
+              <span style="left:50%">50 %</span>
+              <span style="left:75%">75 %</span>
+              <span style="left:100%">100 %</span>
+            </div>
+            <p class="mc-note" id="alloc-core-absents" style="display:none; margin-top:10px;"></p>
+          </div>
+        </div>
+
+        <div class="grille-duo">
+          <div class="chart-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Allocation d'Actifs</h2>
+                <p>Répartition par classe d'actifs</p>
+              </div>
+            </div>
+            <div class="panel-corps">
+
+              <div class="donut-layout">
+                <div class="donut-container">
+                  <canvas id="allocationDonut"></canvas>
+                  <div class="donut-center-text">
+                    <span>Investi</span>
+                    <strong id="donut-invested-pct">—</strong>
+                  </div>
+                </div>
+
+                <div class="breakdown-list" id="overview-breakdown-list">
+                  <!-- Dynamiquement rempli -->
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="chart-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Exposition Géographique</h2>
+                <p>Répartition régionale des actifs détenus</p>
+              </div>
+            </div>
+            <div class="panel-corps">
+              <div class="chart-wrapper" style="min-height: 250px;">
+                <canvas id="geoDonutChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Exposition par Secteur</h2>
+              <p>Répartition détaillée des capitaux par industrie</p>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <div class="chart-wrapper" style="position: relative;">
+              <canvas id="sectorDonutChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Poids du portefeuille</h2>
+              <p>Surface : poids de la ligne, hors liquidités. Couleur : performance depuis l'achat.</p>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <div class="treemap-wrap" id="treemap-container" role="img"></div>
+            <div class="treemap-legende">
+              <span>−30 % et moins</span><span class="treemap-degrade"></span><span>+30 % et plus</span>
+              <span class="treemap-inconnue"></span><span>performance inconnue</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel" id="news-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Dépêches de vos lignes</h2>
+              <p>Titre, source, date et lien : jamais le texte des articles</p>
+              <p id="news-status" role="status">Les titres se chargent quand ce bloc est affiché.</p>
+            </div>
+            <button type="button" class="mc-scn-btn" id="news-refresh">Actualiser</button>
+          </div>
+          <div class="panel-corps">
+            <div class="mc-scn-selector" id="news-filters" role="group" aria-label="Filtrer par ligne"></div>
+            <div class="news-list" id="news-list"></div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Positions Détenues & Pondération</h2>
+              <p>Une ligne par ticker, lots réunis. Cliquez sur une ligne pour ouvrir sa fiche.</p>
+              <p id="alloc-aide-risque"></p>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <div class="glass-table-wrap">
+              <table class="glass-table" id="allocation-positions-table">
+                <thead>
+                  <tr>
+                    <th>Ticker</th>
+                    <th>Nom</th>
+                    <th>Valeur</th>
+                    <th>Poids</th>
+                    <th>Plus-value</th>
+                    <th>Performance</th>
+                    <th>Part du risque</th>
+                    <th>Prix d'achat</th>
+                    <th>Prix actuel</th>
+                    <th>Quantité</th>
+                    <th>Type</th>
+                    <th>Secteur</th>
+                    <th>Zone</th>
+                  </tr>
+                </thead>
+                <tbody id="allocation-positions-tbody">
+                  <!-- Dynamiquement rempli -->
+                </tbody>
+              </table>
+            </div>
+            <p class="mc-note" id="alloc-notes-absentes" style="margin:12px 0 0;" hidden></p>
+          </div>
+        </div>
+
+        <div class="chart-panel" id="editor-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Lignes de positions.csv</h2>
+              <p>Ajoutez, modifiez ou supprimez une ligne : chaque changement est enregistré aussitôt, après une copie de sauvegarde.</p>
+            </div>
+            <div class="filter-group">
+              <span id="editor-status-badge" class="pill-badge pill-blue" role="status" hidden></span>
+              <button class="export-btn" id="btn-open-add-dialog">
+                <i data-lucide="plus" style="width: 15px; height: 15px;"></i>
+                Nouvelle position
+              </button>
+              <button class="export-btn" id="btn-save-positions-file" title="Une modification affichée n'est pas encore enregistrée" hidden>
+                <i data-lucide="save" style="width: 15px; height: 15px;"></i>
+                Enregistrer
+              </button>
+            </div>
+          </div>
+          <div class="panel-corps">
+
+            <div class="glass-table-wrap">
+              <table class="glass-table" id="editor-table">
+                <thead>
+                  <tr>
+                    <th>Ticker</th>
+                    <th>Nom</th>
+                    <th>Type</th>
+                    <th>Quantité</th>
+                    <th>Prix Achat (€)</th>
+                    <th>Secteur</th>
+                    <th>Zone</th>
+                    <th>À vérifier</th>
+                    <th style="text-align: right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="editor-tbody">
+                  <!-- Dynamiquement rempli -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Journal des transactions</h2>
+              <p>Achats, ventes, dividendes, frais et versements, enregistrés dans transactions.csv sur ce Mac. Hors crypto.</p>
+            </div>
+            <div class="filter-group">
+              <span class="pill-badge" id="journal-badge" role="status" hidden></span>
+              <button class="mc-scn-btn" id="journal-importer" disabled>Importer un export…</button>
+              <button class="export-btn" id="journal-ajouter" disabled>
+                <i data-lucide="plus" style="width: 15px; height: 15px;"></i>
+                Nouvelle opération
+              </button>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <div class="status-banner error journal-message" id="journal-erreur" role="alert"></div>
+            <div id="journal-vide" hidden>
+              <p class="mc-note">Le journal est vide. Importez ou saisissez vos opérations depuis l'ouverture du compte pour connaître tous vos gains réalisés, ou partez de vos positions actuelles : les gains passés resteront alors inconnus.</p>
+              <button class="mc-scn-btn" id="journal-reprendre">Partir de positions.csv…</button>
+            </div>
+            <div id="journal-contenu" hidden>
+              <div class="mc-summary-grid" id="journal-bilan"></div>
+              <div class="mc-note" id="journal-avertissements"></div>
+              <div class="glass-table-wrap journal-defilement">
+                <table class="glass-table" id="journal-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Type</th>
+                      <th>Ticker</th>
+                      <th>Quantité</th>
+                      <th>Prix</th>
+                      <th>Frais</th>
+                      <th>Montant</th>
+                      <th>Gain réalisé</th>
+                      <th>Note</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="journal-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Rapprochement avec positions.csv</h2>
+              <p>Ce que donne le journal, comparé à vos lignes. Rien n'est corrigé automatiquement : modifiez vous-même le journal ou positions.csv.</p>
+              <p id="rapprochement-etat"></p>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <div class="glass-table-wrap zone-defilante" id="rapprochement-table" tabindex="0" role="region" aria-label="Comparaison du journal et de positions.csv" hidden>
+              <table class="glass-table">
+                <thead>
+                  <tr>
+                    <th>Ticker</th>
+                    <th>Quantité (journal)</th>
+                    <th>Quantité (positions.csv)</th>
+                    <th>Écart</th>
+                    <th>Prix de revient (journal)</th>
+                    <th>Prix d'achat (positions.csv)</th>
+                    <th>Écart</th>
+                    <th>Constat</th>
+                  </tr>
+                </thead>
+                <tbody id="rapprochement-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SIMULATEUR : poids, puis rééquilibrage -->
+      <section id="page-simulateur" class="tab-content">
+        <div class="canvas-header">
+          <div class="title-area">
+            <h1>Simulateur</h1>
+            <p>Ce que vous pouvez décider : changer vos poids ou vous rapprocher de vos cibles</p>
+          </div>
+        </div>
+
+        <div class="chart-panel" id="sim-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Simulateur de changement de poids</h2>
+              <p>Déplacez les curseurs : le cash absorbe la différence. Modèle : volatilités et corrélations mesurées dans le rapport (rien n'est écrit dans vos positions).</p>
+            </div>
+            <button type="button" class="mc-scn-btn" id="sim-reset">Réinitialiser</button>
+          </div>
+          <div class="panel-corps">
+            <div class="sim-layout">
+              <div class="glass-table-wrap">
+                <table class="glass-table" id="sim-table"></table>
+              </div>
+              <div class="sim-metrics" id="sim-metrics"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel" id="reeq-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Rééquilibrage vers mes cibles</h2>
+              <p>Applique vos cibles au rapport affiché. Aucun ordre n'est passé et positions.csv n'est pas modifié.</p>
+            </div>
+            <div class="filter-group">
+              <span class="pill-badge pill-blue" id="reeq-badge" role="status" hidden></span>
+              <button type="button" class="export-btn" id="reeq-modifier" disabled>Modifier mes cibles…</button>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <div class="status-banner error journal-message" id="reeq-erreur" role="alert"></div>
+            <div class="status-banner warn journal-message" id="reeq-core" role="status"></div>
+            <p class="mc-note" id="reeq-vide" hidden>Aucune cible enregistrée. Le calcul attend votre poids cible et votre tolérance pour chaque ligne, vos liquidités et vos frais : rien n'est proposé à votre place.</p>
+            <div id="reeq-contenu" hidden>
+              <div class="reeq-barre">
+                <div class="mc-scn-selector" role="group" aria-label="Mode de rééquilibrage">
+                  <button type="button" class="mc-scn-btn active" data-mode="complet" aria-pressed="true">Avec achats et ventes</button>
+                  <button type="button" class="mc-scn-btn" data-mode="apport" aria-pressed="false">Apport seulement</button>
+                </div>
+                <form id="reeq-apport-form" hidden>
+                  <label for="reeq-apport">Montant versé (€)</label>
+                  <input type="text" inputmode="decimal" id="reeq-apport" class="form-input" autocomplete="off">
+                  <button type="submit" class="mc-scn-btn">Répartir</button>
+                </form>
+              </div>
+              <div id="reeq-messages" role="status"></div>
+              <div class="glass-table-wrap zone-defilante" tabindex="0" role="region" aria-label="Ordres de rééquilibrage">
+                <table class="glass-table" id="reeq-table"></table>
+              </div>
+              <p class="mc-note" id="reeq-note"></p>
+              <div class="reeq-effet" id="reeq-effet"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CRYPTO (hors stratégie, rapport séparé généré à la demande) -->
+      <section id="page-crypto" class="tab-content">
+        <div class="canvas-header">
+          <div class="title-area">
+            <h1>Crypto</h1>
+            <p>Hors stratégie : exclue de la valeur totale, des risques, des prévisions et du rapport principal</p>
+          </div>
+          <div class="filter-group">
+            <span class="pill-badge pill-blue" id="crypto-date">Aucun rapport</span>
+            <button class="export-btn" id="btn-refresh-crypto" title="Télécharge les cours et calcule le rapport crypto">
+              <i data-lucide="zap" style="width: 15px; height: 15px;"></i>
+              <span id="btn-refresh-crypto-text">Générer le rapport crypto</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="status-banner warn" id="crypto-avertissement" role="status" style="position:static;"></div>
+
+        <div class="kpi-row">
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span>Valeur Crypto</span>
+            </div>
+            <div class="kpi-value" id="crypto-kpi-valeur">—</div>
+            <div>
+              <span class="kpi-badge pill-neutral" id="crypto-kpi-perf">—</span>
+              <span class="kpi-subtext">depuis l'achat</span>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span>Plus-Value</span>
+            </div>
+            <div class="kpi-value" id="crypto-kpi-pv">—</div>
+            <div>
+              <span class="kpi-badge pill-neutral" id="crypto-kpi-achat">—</span>
+              <span class="kpi-subtext">investi</span>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span>Volatilité</span>
+            </div>
+            <div class="kpi-value" id="crypto-kpi-vol">—</div>
+            <div>
+              <span class="kpi-badge pill-neutral" id="crypto-kpi-var">—</span>
+              <span class="kpi-subtext">VaR historique 95 % sur 1 jour</span>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span>Perte Max</span>
+            </div>
+            <div class="kpi-value" id="crypto-kpi-dd">—</div>
+            <div>
+              <span class="kpi-badge pill-neutral" id="crypto-kpi-periode">—</span>
+              <span class="kpi-subtext">sur la période</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Évolution de la valeur crypto</h2>
+              <p>Quantités actuelles appliquées à l'historique des cours (pas la valeur réelle passée)</p>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <div class="chart-wrapper">
+              <canvas id="cryptoChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Positions Crypto</h2>
+              <p>Lignes de positions.csv de type « crypto » ou de secteur « Crypto »</p>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <div class="glass-table-wrap">
+              <table class="glass-table">
+                <thead>
+                  <tr>
+                    <th>Ticker</th><th>Nom</th><th>Quantité</th><th>Prix d'achat</th><th>Prix actuel</th>
+                    <th>Valeur (€)</th><th>Poids crypto</th><th>Perf. achat</th><th>Volatilité</th><th>Perte max</th>
+                  </tr>
+                </thead>
+                <tbody id="crypto-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RÉGLAGES -->
+      <section id="page-reglages" class="tab-content">
+        <div class="canvas-header">
+          <div class="title-area">
+            <h1>Réglages</h1>
+            <p>Méthodologie, seuils et cibles utilisés dans l'application</p>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Méthodologie &amp; paramètres</h2>
+              <p>Comment chaque chiffre est calculé, sur quelle période et avec quelles hypothèses</p>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <div class="glass-table-wrap"><table class="glass-table" id="methodo-table"></table></div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Seuils &amp; cibles</h2>
+              <p>Lecture seule : limites au-delà desquelles une alerte s'affiche, et cible de la part Core</p>
+            </div>
+          </div>
+          <div class="panel-corps">
+            <div class="glass-table-wrap"><table class="glass-table" id="seuils-table"></table></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- DOCK, à droite : alertes, thème et réglages, toujours à portée ; la cloche ouvre les alertes en messages (alertes-chat.js) -->
+    <section class="chat" id="chat" role="dialog" aria-labelledby="chat-titre" hidden>
+      <header class="chat-entete">
+        <div><h2 id="chat-titre" tabindex="-1">Alertes</h2><p id="chat-date">—</p></div>
+        <button type="button" class="btn-table-action" id="chat-fermer" aria-label="Fermer les alertes">✕</button>
+      </header>
+      <div class="chat-messages" id="chat-messages" tabindex="0" role="region" aria-label="Messages"></div>
+    </section>
+    <nav class="dock" aria-label="Raccourcis">
+      <button type="button" class="dock-btn" id="dock-alertes" title="Alertes" aria-expanded="false" aria-controls="chat">
+        <i data-lucide="bell"></i>
+        <span id="dock-alertes-nombre">—</span>
+      </button>
+      <button type="button" class="dock-btn" id="theme-toggle" title="Passer du thème clair au thème sombre, ou l'inverse" aria-label="Changer de thème">
+        <i data-lucide="moon" id="theme-icon"></i>
+      </button>
+      <a href="#reglages" class="dock-btn nav-link" data-tab="page-reglages" title="Réglages" aria-label="Réglages">
+        <i data-lucide="settings"></i>
+      </a>
+    </nav>
+
+  </div>
+
+  <!-- ÉDITION DE positions.csv (js/page-positions.js) : ajout ou modification d'une ligne -->
+  <dialog id="position" class="fiche dialogue-journal" aria-labelledby="position-titre">
+    <h2 id="position-titre">Modifier la position</h2>
+    <form id="position-form" class="modal-form">
+      <div class="form-group">
+        <label for="form-ticker">Ticker (ex. : GTT.PA)</label>
+        <input type="text" id="form-ticker" class="form-input" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </div>
+      <div class="form-group">
+        <label for="form-nom">Nom</label>
+        <input type="text" id="form-nom" class="form-input" required autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label for="form-type">Type</label>
+        <select id="form-type" class="form-input">
+          <option value="action">action</option>
+          <option value="etf">etf</option>
+          <option value="crypto">crypto</option>
+          <option value="Liquidités">Liquidités</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="form-quantite">Quantité</label>
+        <input type="number" step="any" min="0" id="form-quantite" class="form-input" required>
+      </div>
+      <div class="form-group">
+        <label for="form-prix-achat">Prix d'achat unitaire (€)</label>
+        <input type="number" step="any" min="0" id="form-prix-achat" class="form-input" required>
+      </div>
+      <div class="form-group">
+        <label for="form-secteur">Secteur</label>
+        <select id="form-secteur" class="form-input"></select>
+      </div>
+      <div class="form-group">
+        <label for="form-zone">Zone géographique</label>
+        <select id="form-zone" class="form-input"></select>
+      </div>
+      <div class="form-group">
+        <label for="form-a-verifier">À vérifier</label>
+        <select id="form-a-verifier" class="form-input">
+          <option value="non">non</option>
+          <option value="oui">oui</option>
+        </select>
+      </div>
+      <div class="form-group-full status-banner error journal-message" id="form-erreur" role="alert"></div>
+      <div class="form-group-full modal-actions">
+        <button type="button" class="export-btn bouton-annuler" id="form-annuler">Annuler</button>
+        <button type="submit" class="export-btn" id="form-enregistrer">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- JOURNAL (js/journal.js) : saisie d'une opération, puis reprise de positions.csv -->
+  <dialog id="operation" class="fiche dialogue-journal" aria-labelledby="operation-titre">
+    <h2 id="operation-titre">Nouvelle opération</h2>
+    <form id="operation-form" class="modal-form">
+      <div class="form-group">
+        <label for="operation-type">Type</label>
+        <select id="operation-type" class="form-input"></select>
+      </div>
+      <div class="form-group">
+        <label for="operation-date">Date</label>
+        <input type="date" id="operation-date" class="form-input" required>
+      </div>
+      <p class="form-group-full mc-note" id="operation-aide"></p>
+      <div class="form-group">
+        <label for="operation-ticker">Ticker (ex. : GTT.PA)</label>
+        <input type="text" id="operation-ticker" class="form-input" list="operation-tickers" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <datalist id="operation-tickers"></datalist>
+      </div>
+      <div class="form-group">
+        <label for="operation-quantite">Quantité</label>
+        <input type="text" inputmode="decimal" id="operation-quantite" class="form-input" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label for="operation-prix_unitaire">Prix unitaire (€)</label>
+        <input type="text" inputmode="decimal" id="operation-prix_unitaire" class="form-input" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label for="operation-frais">Frais (€), facultatif</label>
+        <input type="text" inputmode="decimal" id="operation-frais" class="form-input" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label for="operation-montant">Montant (€)</label>
+        <input type="text" inputmode="decimal" id="operation-montant" class="form-input" autocomplete="off">
+      </div>
+      <div class="form-group form-group-full">
+        <label for="operation-note">Note, facultative</label>
+        <input type="text" id="operation-note" class="form-input" autocomplete="off">
+      </div>
+      <div class="form-group-full status-banner error journal-message" id="operation-erreur" role="alert"></div>
+      <div class="form-group-full modal-actions">
+        <button type="button" class="export-btn bouton-annuler" id="operation-annuler">Annuler</button>
+        <button type="submit" class="export-btn" id="operation-enregistrer">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="import" class="fiche dialogue-journal dialogue-large" aria-labelledby="import-titre">
+    <div>
+      <h2 id="import-titre">Importer un export du courtier</h2>
+      <p class="mc-note" id="import-resume"></p>
+    </div>
+    <details id="import-tickers">
+      <summary id="import-tickers-resume"></summary>
+      <p class="mc-note">L'export donne des codes ISIN ou des noms, l'application utilise les tickers de Yahoo Finance (ex. : GTT.PA). Ils seront retenus pour les prochains imports.</p>
+      <div class="import-isin" id="import-isin"></div>
+      <datalist id="import-suggestions"></datalist>
+    </details>
+    <div class="status-banner error journal-message" id="import-erreur" role="alert"></div>
+    <div class="glass-table-wrap journal-defilement">
+      <table class="glass-table" id="import-table">
+        <thead><tr><th>Ajouter</th><th>Constat</th><th>Date</th><th>Type</th><th>Valeur</th><th>Quantité</th><th>Prix</th><th>Frais</th><th>Montant</th></tr></thead>
+        <tbody id="import-tbody"></tbody>
+      </table>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="export-btn bouton-annuler" id="import-annuler">Annuler</button>
+      <button type="button" class="export-btn" id="import-enregistrer" disabled>Ajouter</button>
+    </div>
+  </dialog>
+
+  <dialog id="reprise" class="fiche dialogue-journal" aria-labelledby="reprise-titre">
+    <h2 id="reprise-titre">Partir de positions.csv</h2>
+    <p class="mc-note">Une position initiale par ligne, hors crypto. Elle décrit l'état au début de la journée choisie : les opérations faites depuis, ce jour compris, sont à ajouter ensuite. positions.csv n'est pas modifié.</p>
+    <div class="form-group">
+      <label for="reprise-date">Date de départ</label>
+      <input type="date" id="reprise-date" class="form-input" required>
+    </div>
+    <div class="glass-table-wrap journal-defilement zone-defilante" tabindex="0" role="region" aria-label="Lignes reprises">
+      <table class="glass-table">
+        <thead><tr><th>Ticker</th><th>Quantité</th><th>Prix de revient</th></tr></thead>
+        <tbody id="reprise-tbody"></tbody>
+      </table>
+    </div>
+    <div class="status-banner error journal-message" id="reprise-erreur" role="alert"></div>
+    <div class="modal-actions">
+      <button type="button" class="export-btn bouton-annuler" id="reprise-annuler">Annuler</button>
+      <button type="button" class="export-btn" id="reprise-enregistrer">Enregistrer</button>
+    </div>
+  </dialog>
+
+  <!-- CIBLES DU RÉÉQUILIBRAGE (js/reequilibrage.js) -->
+  <dialog id="cibles" class="fiche dialogue-journal dialogue-cibles" aria-labelledby="cibles-titre">
+    <div>
+      <h2 id="cibles-titre">Mes cibles</h2>
+      <p class="mc-note">Poids en % de la valeur totale, liquidités comprises. Tolérance en points : 2 autour d'une cible de 10 % laisse la ligne entre 8 et 12 %. Mettez 0 % pour une ligne à vendre, et 0 pour un frais qui n'existe pas.</p>
+    </div>
+    <form id="cibles-form">
+      <div class="glass-table-wrap journal-defilement">
+        <table class="glass-table">
+          <thead><tr><th>Ligne</th><th>Poids actuel</th><th>Cible (%)</th><th>Tolérance (points)</th></tr></thead>
+          <tbody id="cibles-tbody"></tbody>
+        </table>
+      </div>
+      <p class="cibles-total" id="cibles-total" role="status"></p>
+      <div class="cibles-ordres" id="cibles-ordres"></div>
+      <div class="status-banner error journal-message" id="cibles-erreur" role="alert"></div>
+      <div class="modal-actions">
+        <button type="button" class="export-btn bouton-annuler" id="cibles-annuler">Annuler</button>
+        <button type="submit" class="export-btn" id="cibles-enregistrer">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- AJOUT D'UN JSON : thèses ou avis hebdomadaire (js/page-prevision.js) -->
+  <dialog id="ajout" class="fiche dialogue-journal dialogue-cibles" aria-labelledby="ajout-titre">
+    <div>
+      <h2 id="ajout-titre">Coller ou importer un JSON</h2>
+      <p class="mc-note">Votre document de thèses, ou l'avis hebdomadaire de l'IA : l'application reconnaît lequel. Vous pouvez coller l'analyse entière, seul son bloc JSON est lu.</p>
+    </div>
+    <textarea id="ajout-texte" class="form-input" rows="9" spellcheck="false" aria-label="JSON à ajouter" placeholder="Collez ici (⌘V)"></textarea>
+    <div class="status-banner error journal-message" id="ajout-erreur" role="alert"></div>
+    <div class="status-banner warn journal-message" id="ajout-avertissements" role="status"></div>
+    <p id="ajout-resume" role="status"></p>
+    <div class="modal-actions">
+      <button type="button" class="export-btn bouton-annuler" id="ajout-fichier">Choisir un fichier…</button>
+      <button type="button" class="export-btn bouton-annuler" id="ajout-annuler">Annuler</button>
+      <button type="button" class="export-btn" id="ajout-enregistrer" disabled>Enregistrer</button>
+    </div>
+  </dialog>
+
+  <!-- FICHE D'UNE LIGNE (js/fiche.js) -->
+  <dialog id="fiche" class="fiche" aria-labelledby="fiche-titre">
+    <div class="fiche-corps" tabindex="-1">
+      <header class="fiche-tete">
+        <div>
+          <h2 id="fiche-titre">—</h2>
+          <div class="fiche-identite" id="fiche-identite"></div>
+        </div>
+        <button type="button" class="btn-table-action" id="fiche-fermer">Fermer</button>
+      </header>
+
+      <p class="mc-note" id="fiche-absente" hidden>Cette ligne n'est pas dans le rapport affiché : elle a été vendue, ou ajoutée depuis. Ses notes sont conservées.</p>
+
+      <section id="fiche-cours">
+        <div class="fiche-titre-graphique">
+          <h3>Cours sur 1 an</h3>
+          <div class="chart-legend-custom" id="fiche-legende"></div>
+        </div>
+        <div class="fiche-graphique" id="fiche-cours-zone"><canvas id="ficheChart" role="img" aria-label="Cours sur un an, MM50 et prix d'achat"></canvas></div>
+        <p class="mc-note" id="fiche-cours-note"></p>
+      </section>
+
+      <div class="fiche-duo">
+        <section id="fiche-position">
+          <h3>Position</h3>
+          <dl class="fiche-liste" id="fiche-position-liste"></dl>
+        </section>
+        <section id="fiche-risque">
+          <h3>Risque sur 1 an</h3>
+          <dl class="fiche-liste" id="fiche-risque-liste"></dl>
+          <h3>Lignes les plus corrélées</h3>
+          <div id="fiche-correlees"></div>
+        </section>
+      </div>
+
+      <section id="fiche-lots">
+        <h3 id="fiche-lots-titre">Détail des lots</h3>
+        <div class="glass-table-wrap"><table class="glass-table" id="fiche-lots-table"></table></div>
+      </section>
+
+      <div class="fiche-duo">
+        <section>
+          <h3>Notes</h3>
+          <form id="fiche-notes">
+            <fieldset id="fiche-notes-champs" class="fiche-champs">
+              <div class="form-group">
+                <label for="fiche-these">Thèse</label>
+                <textarea id="fiche-these" class="form-input" rows="4" placeholder="Pourquoi détenir cette ligne ?"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="fiche-sortie">Condition de sortie</label>
+                <textarea id="fiche-sortie" class="form-input" rows="2" placeholder="Qu'est-ce qui vous ferait vendre ?"></textarea>
+              </div>
+              <div class="fiche-revision">
+                <div class="form-group">
+                  <label for="fiche-revision">Date de révision</label>
+                  <input type="date" id="fiche-revision" class="form-input">
+                </div>
+                <button type="submit" class="export-btn">Enregistrer</button>
+              </div>
+            </fieldset>
+            <p class="mc-note" id="fiche-notes-etat" role="status"></p>
+          </form>
+        </section>
+        <section id="fiche-depeches">
+          <h3>Dépêches</h3>
+          <div class="news-list" id="fiche-news"></div>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="js/core.js"></script>
+  <script src="js/recherche.js"></script>
+  <script src="js/tri-tableaux.js"></script>
+  <script src="js/donnees.js"></script>
+  <script src="js/page-accueil.js"></script>
+  <script src="js/alertes-chat.js"></script>
+  <script src="js/page-positions.js"></script>
+  <script src="js/journal.js"></script>
+  <script src="js/import-courtier.js"></script>
+  <script src="js/fiche.js"></script>
+  <script src="js/page-performance.js"></script>
+  <script src="js/performance-reelle.js"></script>
+  <script src="js/page-risque.js"></script>
+  <script src="js/scenarios.js"></script>
+  <script src="js/page-prevision.js"></script>
+  <script src="js/macro.js"></script>
+  <script src="js/monte-carlo.js"></script>
+  <script src="js/page-simulateur.js"></script>
+  <script src="js/reequilibrage.js"></script>
+  <script src="js/page-crypto.js"></script>
+  <script src="js/page-reglages.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
